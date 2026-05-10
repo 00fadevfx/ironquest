@@ -1,0 +1,920 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>IronQuest — Gym RPG Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+<link href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css" rel="stylesheet"/>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<style>
+/* ── CONFIG: paste your Supabase values below in the <script> section ── */
+:root{
+  --bg:#0e0e0e;--surface:#161616;--surface2:#1e1e1e;--surface3:#252525;
+  --border:rgba(255,255,255,0.07);--border2:rgba(255,255,255,0.13);
+  --text:#f0efe9;--text2:#888780;--text3:#555450;
+  --green:#7cc83a;--green-dim:#3b6d11;--green-bg:rgba(124,200,58,0.1);
+  --amber:#f0a500;--amber-dim:#7a5200;--amber-bg:rgba(240,165,0,0.1);
+  --blue:#5b9cf6;--blue-dim:#1a3a6e;--blue-bg:rgba(91,156,246,0.1);
+  --red:#f06060;
+  --r:10px;--r-sm:7px;
+  --font-d:'Syne',sans-serif;--font-b:'DM Sans',sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:var(--font-b);background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+a{color:inherit;text-decoration:none}
+input,select,button,textarea{font-family:var(--font-b)}
+
+/* ── SPLASH ── */
+#splash{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:999;gap:10px;transition:opacity .4s}
+#splash.hide{opacity:0;pointer-events:none}
+.splash-icon{font-size:52px;animation:pulse 2s ease infinite}
+.splash-title{font-family:var(--font-d);font-size:30px;font-weight:800;letter-spacing:-.5px}
+.splash-sub{font-size:13px;color:var(--text2)}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
+
+/* ── AUTH ── */
+#auth-screen{display:none;min-height:100vh;align-items:center;justify-content:center;flex-direction:column;padding:24px;gap:8px}
+#auth-screen.active{display:flex}
+.auth-card{background:var(--surface);border:0.5px solid var(--border2);border-radius:var(--r);padding:28px;width:100%;max-width:340px;margin-top:20px}
+.auth-logo{font-size:44px;text-align:center}
+.auth-h{font-family:var(--font-d);font-size:28px;font-weight:800;text-align:center}
+.auth-sub{font-size:13px;color:var(--text2);text-align:center;margin-bottom:4px}
+.auth-input{width:100%;padding:11px 14px;background:var(--surface2);border:0.5px solid var(--border2);border-radius:var(--r-sm);font-size:14px;color:var(--text);margin-bottom:10px;outline:none;transition:border-color .15s}
+.auth-input:focus{border-color:var(--green)}
+.auth-btn{width:100%;padding:13px;border-radius:var(--r);background:var(--green);color:#0e0e0e;font-size:15px;font-weight:700;border:none;cursor:pointer;font-family:var(--font-d);letter-spacing:.02em;transition:opacity .15s}
+.auth-btn:hover{opacity:.85}
+.auth-switch{font-size:13px;color:var(--text2);text-align:center;margin-top:14px;cursor:pointer}
+.auth-switch span{color:var(--green);font-weight:500}
+.auth-err{font-size:12px;color:var(--red);margin-bottom:8px;text-align:center}
+
+/* ── APP SHELL ── */
+#app{display:none;flex-direction:column;min-height:100vh;max-width:480px;margin:0 auto}
+#app.active{display:flex}
+.top-bar{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 10px;background:var(--surface);border-bottom:0.5px solid var(--border);position:sticky;top:0;z-index:10}
+.top-logo{font-family:var(--font-d);font-size:18px;font-weight:800;letter-spacing:-.3px}
+.top-right{display:flex;align-items:center;gap:8px}
+.lvl-pill{font-size:10px;font-weight:700;padding:3px 9px;border-radius:20px;background:var(--green-bg);color:var(--green);font-family:var(--font-d);border:0.5px solid rgba(124,200,58,0.2)}
+.top-user{font-size:12px;color:var(--text2)}
+.main{flex:1;padding:14px;padding-bottom:82px;overflow-y:auto}
+.bottom-nav{display:flex;position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;background:var(--surface);border-top:0.5px solid var(--border);padding:8px 0 16px}
+.nav-btn{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;border:none;background:none;cursor:pointer;padding:4px;color:var(--text3);transition:color .15s}
+.nav-btn i{font-size:20px}
+.nav-btn span{font-size:10px;font-weight:500;color:inherit}
+.nav-btn.active{color:var(--green)}
+
+/* ── SCREENS ── */
+.screen{display:none}.screen.active{display:block}
+
+/* ── NOTIFICATION ── */
+.notif{position:fixed;top:62px;left:50%;transform:translateX(-50%);padding:9px 18px;border-radius:20px;font-size:13px;font-weight:500;z-index:200;white-space:nowrap;animation:nd .3s ease,nf .35s ease 2.65s forwards;pointer-events:none}
+.notif-xp{background:var(--green-bg);color:var(--green);border:0.5px solid rgba(124,200,58,0.25)}
+.notif-level{background:var(--blue-bg);color:var(--blue);border:0.5px solid rgba(91,156,246,0.25)}
+.notif-badge{background:var(--amber-bg);color:var(--amber);border:0.5px solid rgba(240,165,0,0.25)}
+@keyframes nd{from{opacity:0;transform:translateX(-50%) translateY(-8px)}to{opacity:1;transform:translateX(-50%) translateY(0)}}
+@keyframes nf{to{opacity:0}}
+
+/* ── SHARED COMPONENTS ── */
+.sec-label{font-size:10px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.07em;margin-bottom:8px;font-family:var(--font-d)}
+.card{background:var(--surface);border:0.5px solid var(--border);border-radius:var(--r);padding:14px 16px;margin-bottom:10px}
+.xp-wrap{background:var(--surface);border:0.5px solid var(--border);border-radius:var(--r);padding:14px 16px;margin-bottom:10px}
+.xp-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.xp-name{font-family:var(--font-d);font-size:16px;font-weight:700}
+.xp-info{font-size:11px;color:var(--text2)}
+.xp-track{height:6px;background:var(--surface3);border-radius:3px;overflow:hidden}
+.xp-fill{height:100%;background:var(--green);border-radius:3px;transition:width .5s cubic-bezier(.4,0,.2,1)}
+.xp-sub{font-size:10px;color:var(--text3);margin-top:5px}
+.stat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px}
+.stat-cell{background:var(--surface2);border-radius:var(--r-sm);padding:10px 6px;text-align:center}
+.stat-val{font-family:var(--font-d);font-size:19px;font-weight:800;line-height:1}
+.stat-lbl{font-size:10px;color:var(--text3);margin-top:3px}
+.quest-item{display:flex;align-items:center;gap:11px;background:var(--surface);border:0.5px solid var(--border);border-radius:var(--r);padding:11px 13px;margin-bottom:7px;transition:border-color .2s}
+.quest-item:not(.done):hover{border-color:var(--border2)}
+.quest-item.done{opacity:.4}
+.q-icon{width:36px;height:36px;border-radius:var(--r-sm);display:flex;align-items:center;justify-content:center;font-size:17px;flex-shrink:0}
+.q-green{background:var(--green-bg);border:0.5px solid rgba(124,200,58,0.15)}
+.q-amber{background:var(--amber-bg);border:0.5px solid rgba(240,165,0,0.15)}
+.q-blue{background:var(--blue-bg);border:0.5px solid rgba(91,156,246,0.15)}
+.q-info{flex:1;min-width:0}
+.q-name{font-size:13px;font-weight:500}
+.q-desc{font-size:11px;color:var(--text2);margin-top:1px}
+.q-prog-track{height:3px;background:var(--surface3);border-radius:2px;margin-top:6px}
+.q-prog-fill{height:3px;border-radius:2px;transition:width .4s}
+.qpf-green{background:var(--green)}
+.qpf-amber{background:var(--amber)}
+.qpf-blue{background:var(--blue)}
+.q-xp{font-size:11px;font-weight:600;color:var(--text2);white-space:nowrap}
+.q-done{font-size:11px;font-weight:600;color:var(--green)}
+.badge-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+.badge-cell{background:var(--surface);border:0.5px solid var(--border);border-radius:var(--r);padding:10px 6px;text-align:center;transition:border-color .2s}
+.badge-cell.unlocked{border-color:rgba(124,200,58,0.2);background:var(--green-bg)}
+.badge-cell.locked{opacity:.25;filter:grayscale(1)}
+.badge-em{font-size:20px;margin-bottom:3px}
+.badge-name{font-size:10px;font-weight:600;line-height:1.2}
+.badge-desc{font-size:9px;color:var(--text2);margin-top:2px}
+.field-label{font-size:10px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.05em}
+.field{width:100%;padding:9px 11px;background:var(--surface2);border:0.5px solid var(--border2);border-radius:var(--r-sm);font-size:13px;color:var(--text);outline:none;transition:border-color .15s}
+.field:focus{border-color:var(--green)}
+.field option{background:var(--surface2)}
+.btn-submit{width:100%;padding:13px;border-radius:var(--r);background:var(--green);color:#0e0e0e;font-size:14px;font-weight:700;border:none;cursor:pointer;margin-top:12px;font-family:var(--font-d);letter-spacing:.02em;transition:opacity .15s}
+.btn-submit:hover{opacity:.85}
+.btn-submit:disabled{opacity:.35;cursor:not-allowed}
+.btn-add{font-size:12px;color:var(--text2);background:none;border:0.5px dashed var(--border2);border-radius:var(--r-sm);padding:8px;cursor:pointer;width:100%;margin-top:4px;transition:background .1s}
+.btn-add:hover{background:var(--surface2)}
+.log-entry{display:flex;justify-content:space-between;align-items:center;background:var(--surface);border:0.5px solid var(--border);border-radius:var(--r-sm);padding:10px 12px;margin-bottom:6px}
+.log-name{font-size:13px;font-weight:500}
+.log-meta{font-size:11px;color:var(--text2);margin-top:2px}
+.log-xp{font-size:12px;font-weight:700;color:var(--green)}
+.macro-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}
+.macro-cell{background:var(--surface2);border-radius:var(--r-sm);padding:10px 8px;text-align:center}
+.macro-val{font-family:var(--font-d);font-size:17px;font-weight:700}
+.macro-goal{font-size:10px;color:var(--text3);margin-top:1px}
+.macro-track{height:4px;background:var(--surface);border-radius:2px;margin-top:6px}
+.macro-fill{height:4px;border-radius:2px;transition:width .4s}
+.lb-row{display:flex;align-items:center;gap:11px;background:var(--surface);border:0.5px solid var(--border);border-radius:var(--r-sm);padding:10px 13px;margin-bottom:6px}
+.lb-row.me{border-color:rgba(124,200,58,0.35);background:var(--green-bg)}
+.lb-rank{font-family:var(--font-d);font-size:15px;font-weight:800;width:26px;text-align:center;color:var(--text3)}
+.lb-rank.r1{color:#f0c040}.lb-rank.r2{color:#aaa}.lb-rank.r3{color:#c87040}
+.lb-av{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0;background:var(--surface3)}
+.lb-name{font-size:13px;font-weight:500;flex:1}
+.lb-lv{font-size:10px;color:var(--text2)}
+.lb-xp{font-family:var(--font-d);font-size:13px;font-weight:700;color:var(--green)}
+.tab-strip{display:flex;gap:4px;background:var(--surface);border-radius:var(--r);padding:4px;border:0.5px solid var(--border);margin-bottom:12px}
+.tab-btn{flex:1;padding:7px 4px;border:none;border-radius:7px;cursor:pointer;font-size:11px;font-weight:600;font-family:var(--font-d);transition:all .15s;background:transparent;color:var(--text3)}
+.tab-btn.active{background:var(--green-bg);color:var(--green)}
+.ai-box{background:var(--blue-bg);border:0.5px solid rgba(91,156,246,0.2);border-radius:var(--r);padding:14px;margin-bottom:10px}
+.ai-title{font-size:12px;font-weight:700;color:var(--blue);margin-bottom:6px;font-family:var(--font-d)}
+.ai-dots{display:flex;gap:4px;align-items:center}
+.ai-dot{width:5px;height:5px;border-radius:50%;background:var(--blue);animation:bp 1.2s ease infinite}
+.ai-dot:nth-child(2){animation-delay:.2s}.ai-dot:nth-child(3){animation-delay:.4s}
+@keyframes bp{0%,100%{opacity:.2}50%{opacity:1}}
+.quick-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.chip{font-size:11px;padding:5px 11px;border-radius:20px;border:0.5px solid var(--border2);background:var(--surface);cursor:pointer;color:var(--text2);transition:all .15s}
+.chip:hover{border-color:var(--green);color:var(--green)}
+.empty-state{text-align:center;padding:28px 0;font-size:13px;color:var(--text3)}
+.pr-badge{font-size:9px;font-weight:700;padding:2px 5px;border-radius:4px;background:var(--amber-bg);color:var(--amber);margin-left:5px;vertical-align:middle}
+</style>
+</head>
+<body>
+
+<!-- SPLASH -->
+<div id="splash">
+  <div class="splash-icon">⚔️</div>
+  <div class="splash-title">IronQuest</div>
+  <div class="splash-sub">Loading your adventure...</div>
+</div>
+
+<!-- AUTH -->
+<div id="auth-screen">
+  <div class="auth-logo">⚔️</div>
+  <div class="auth-h">IronQuest</div>
+  <div class="auth-sub">Your gym, gamified.</div>
+  <div class="auth-card">
+    <div class="auth-err" id="auth-err" style="display:none"></div>
+    <input class="auth-input" id="auth-username" placeholder="Username" style="display:none"/>
+    <input class="auth-input" id="auth-email" type="email" placeholder="Email"/>
+    <input class="auth-input" id="auth-pass" type="password" placeholder="Password"/>
+    <button class="auth-btn" id="auth-btn" onclick="handleAuth()">Enter the arena</button>
+    <div class="auth-switch" id="auth-switch" onclick="toggleAuthMode()">
+      New here? <span>Create an account</span>
+    </div>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app">
+  <div class="top-bar">
+    <div class="top-logo">⚔️ IronQuest</div>
+    <div class="top-right">
+      <span class="lvl-pill" id="top-lvl">Lvl 1</span>
+      <span class="top-user" id="top-user"></span>
+    </div>
+  </div>
+
+  <div class="main">
+    <!-- DASHBOARD -->
+    <div class="screen active" id="screen-dashboard">
+      <div class="xp-wrap">
+        <div class="xp-header">
+          <div style="display:flex;align-items:center;gap:10px">
+            <span id="dash-avatar" style="font-size:26px">🦁</span>
+            <div>
+              <div class="xp-name" id="dash-name">Athlete</div>
+              <div style="margin-top:2px"><span class="lvl-pill" id="dash-lvl-pill">Lvl 1</span></div>
+            </div>
+          </div>
+          <div class="xp-info" id="dash-xp-info">0 / 1000 XP</div>
+        </div>
+        <div class="xp-track"><div class="xp-fill" id="dash-xp-fill" style="width:0%"></div></div>
+        <div class="xp-sub" id="dash-xp-sub">1000 XP to Level 2</div>
+      </div>
+
+      <div class="stat-grid">
+        <div class="stat-cell"><div class="stat-val" id="ds-streak" style="color:var(--amber)">0🔥</div><div class="stat-lbl">Streak</div></div>
+        <div class="stat-cell"><div class="stat-val" id="ds-workouts">0</div><div class="stat-lbl">Workouts</div></div>
+        <div class="stat-cell"><div class="stat-val" id="ds-prs">0</div><div class="stat-lbl">PRs</div></div>
+        <div class="stat-cell"><div class="stat-val" id="ds-macrodays">0</div><div class="stat-lbl">Macro days</div></div>
+      </div>
+
+      <div class="sec-label">Today's quests</div>
+      <div id="dash-daily-quests"></div>
+
+      <div class="sec-label" style="margin-top:6px">Recent activity</div>
+      <div id="dash-recent"></div>
+
+      <div class="sec-label" style="margin-top:6px">Achievements</div>
+      <div class="badge-grid" id="dash-badges"></div>
+    </div>
+
+    <!-- WORKOUT -->
+    <div class="screen" id="screen-workout">
+      <div class="sec-label">Log workout</div>
+      <div class="card">
+        <input class="field" id="workout-name" placeholder="Workout name (optional)" style="margin-bottom:10px"/>
+        <div style="display:grid;grid-template-columns:2fr 1fr 1fr 22px;gap:5px;margin-bottom:6px">
+          <span class="field-label">Exercise</span>
+          <span class="field-label">kg</span>
+          <span class="field-label">Reps</span>
+          <span></span>
+        </div>
+        <div id="sets-container"></div>
+        <button class="btn-add" onclick="addSet()"><i class="ti ti-plus"></i> Add set</button>
+        <button class="btn-submit" id="log-workout-btn" onclick="logWorkout()">⚡ Log workout</button>
+      </div>
+
+      <div class="sec-label">History</div>
+      <div id="workout-history"><div class="empty-state">No workouts yet — log your first!</div></div>
+    </div>
+
+    <!-- MACROS -->
+    <div class="screen" id="screen-macros">
+      <div class="sec-label">Today's macros</div>
+      <div class="macro-grid">
+        <div class="macro-cell"><div class="macro-val" id="m-cal" style="color:var(--blue)">0</div><div class="macro-goal">/ 2400 kcal</div><div class="macro-track"><div class="macro-fill" id="mp-cal" style="width:0%;background:var(--blue)"></div></div></div>
+        <div class="macro-cell"><div class="macro-val" id="m-pro" style="color:var(--green)">0</div><div class="macro-goal">/ 180g protein</div><div class="macro-track"><div class="macro-fill" id="mp-pro" style="width:0%;background:var(--green)"></div></div></div>
+        <div class="macro-cell"><div class="macro-val" id="m-carb" style="color:var(--amber)">0</div><div class="macro-goal">/ 250g carbs</div><div class="macro-track"><div class="macro-fill" id="mp-carb" style="width:0%;background:var(--amber)"></div></div></div>
+        <div class="macro-cell"><div class="macro-val" id="m-fat" style="color:#f06090">0</div><div class="macro-goal">/ 80g fat</div><div class="macro-track"><div class="macro-fill" id="mp-fat" style="width:0%;background:#f06090"></div></div></div>
+      </div>
+
+      <div class="sec-label">Quick add</div>
+      <div class="quick-chips" id="quick-chips"></div>
+
+      <div class="sec-label">Log custom food</div>
+      <div class="card">
+        <div style="display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:5px;margin-bottom:6px">
+          <span class="field-label">Food</span>
+          <span class="field-label">Protein</span>
+          <span class="field-label">Carbs</span>
+          <span class="field-label">Fat</span>
+        </div>
+        <div style="display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:5px">
+          <input class="field" id="f-name" placeholder="Chicken..."/>
+          <input class="field" id="f-pro" type="number" placeholder="40g" min="0"/>
+          <input class="field" id="f-carb" type="number" placeholder="0g" min="0"/>
+          <input class="field" id="f-fat" type="number" placeholder="5g" min="0"/>
+        </div>
+        <button class="btn-submit" onclick="logMacro()">⚡ Log food (+40 XP)</button>
+      </div>
+
+      <div class="sec-label">Today's log</div>
+      <div id="macro-history"><div class="empty-state">Nothing logged yet today</div></div>
+    </div>
+
+    <!-- QUESTS -->
+    <div class="screen" id="screen-quests">
+      <div class="ai-box">
+        <div class="ai-title">✨ AI Quest Generator</div>
+        <div id="ai-quest-content" style="font-size:12px;color:var(--blue)">Get a personalised quest based on your training stats.</div>
+        <button onclick="generateAIQuest()" id="ai-quest-btn" style="margin-top:10px;font-size:12px;font-weight:600;padding:7px 14px;border-radius:20px;border:0.5px solid rgba(91,156,246,0.3);background:var(--blue-bg);color:var(--blue);cursor:pointer;font-family:var(--font-d)">🎲 Generate quest</button>
+      </div>
+
+      <div class="tab-strip">
+        <button class="tab-btn active" onclick="switchQuestTab('daily',this)">☀️ Daily</button>
+        <button class="tab-btn" onclick="switchQuestTab('weekly',this)">📅 Weekly</button>
+        <button class="tab-btn" onclick="switchQuestTab('milestone',this)">🏆 Milestones</button>
+        <button class="tab-btn" onclick="switchQuestTab('challenge',this)">⚡ Challenges</button>
+      </div>
+
+      <div id="quest-progress-bar" style="margin-bottom:10px">
+        <div style="font-size:11px;color:var(--text2);margin-bottom:4px" id="quest-prog-label">0 / 0 completed</div>
+        <div style="height:3px;background:var(--surface3);border-radius:2px"><div id="quest-prog-fill" style="height:3px;background:var(--green);border-radius:2px;transition:width .4s;width:0%"></div></div>
+      </div>
+
+      <div id="quest-list"></div>
+    </div>
+
+    <!-- LEADERBOARD -->
+    <div class="screen" id="screen-leaderboard">
+      <div class="sec-label">Global rankings</div>
+      <div class="tab-strip">
+        <button class="tab-btn active" onclick="switchLbTab('xp',this)">⚡ XP</button>
+        <button class="tab-btn" onclick="switchLbTab('total_workouts',this)">🏋️ Workouts</button>
+        <button class="tab-btn" onclick="switchLbTab('streak',this)">🔥 Streak</button>
+      </div>
+      <div id="my-rank-banner" style="display:none;background:var(--green-bg);border:0.5px solid rgba(124,200,58,0.2);border-radius:var(--r);padding:10px 14px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center">
+        <span style="font-size:13px;font-weight:600;color:var(--green)">Your rank</span>
+        <span style="font-family:var(--font-d);font-size:22px;font-weight:800;color:var(--green)" id="my-rank-num">#—</span>
+      </div>
+      <div id="lb-list"><div class="empty-state">Loading ranks...</div></div>
+    </div>
+  </div>
+
+  <nav class="bottom-nav">
+    <button class="nav-btn active" onclick="switchScreen('dashboard',this)"><i class="ti ti-home"></i><span>Home</span></button>
+    <button class="nav-btn" onclick="switchScreen('workout',this)"><i class="ti ti-barbell"></i><span>Workout</span></button>
+    <button class="nav-btn" onclick="switchScreen('macros',this)"><i class="ti ti-apple"></i><span>Macros</span></button>
+    <button class="nav-btn" onclick="switchScreen('quests',this)"><i class="ti ti-map"></i><span>Quests</span></button>
+    <button class="nav-btn" onclick="switchScreen('leaderboard',this)"><i class="ti ti-trophy"></i><span>Ranks</span></button>
+  </nav>
+</div>
+
+<script>
+// ════════════════════════════════════════════════════════════
+//  ⚙️  PASTE YOUR SUPABASE DETAILS HERE
+// ════════════════════════════════════════════════════════════
+const SUPABASE_URL  = https://mpcbjpfuqzmcgxgeysiy.supabase.co/rest/v1/
+const SUPABASE_ANON = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1wY2JqcGZ1cXptY2d4Z2V5c2l5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg0MDI4NTAsImV4cCI6MjA5Mzk3ODg1MH0.TzOyPMfvTx0Jr9giTaNjLYMre6zPUcO6KJKvrnoOMfw
+// ════════════════════════════════════════════════════════════
+
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON)
+
+// ── STATE ──────────────────────────────────────────────────
+let profile = null
+let session = null
+let completedQuests = new Set()
+let earnedBadges = new Set()
+let macroTotals = {cal:0,pro:0,carb:0,fat:0}
+let macroLog = []
+let currentQuestTab = 'daily'
+let currentLbTab = 'xp'
+let authMode = 'login'
+let personalBests = {}
+
+// ── XP MATH ────────────────────────────────────────────────
+function xpForLevel(l){ return Math.round(1000 * Math.pow(1.15, l-1)) }
+function levelFromXP(totalXP){
+  let level=1, rem=totalXP
+  while(rem >= xpForLevel(level)){ rem -= xpForLevel(level); level++ }
+  return {level, xpInLevel:rem, xpNeeded:xpForLevel(level)}
+}
+
+// ── QUESTS DATA ─────────────────────────────────────────────
+const QUESTS = [
+  // daily
+  {id:'daily_workout',cat:'daily',icon:'⚔️',title:'Daily grind',desc:'Log any workout today',xp:80,color:'green'},
+  {id:'daily_protein',cat:'daily',icon:'🥩',title:'Protein warrior',desc:'Hit 150g protein today',xp:60,color:'amber'},
+  {id:'daily_3meals',cat:'daily',icon:'📋',title:'Food scribe',desc:'Log 3 meals today',xp:50,color:'blue'},
+  {id:'daily_5sets',cat:'daily',icon:'🔁',title:'Five rounds',desc:'Complete 5 sets in one session',xp:70,color:'green'},
+  {id:'daily_2000cal',cat:'daily',icon:'🔥',title:'Fuelled up',desc:'Log over 2000 kcal today',xp:50,color:'amber'},
+  // weekly
+  {id:'weekly_3w',cat:'weekly',icon:'🗓️',title:'Consistent',desc:'Work out 3 times this week',xp:200,color:'green'},
+  {id:'weekly_4w',cat:'weekly',icon:'💪',title:'Dedicated',desc:'Work out 4 times this week',xp:300,color:'green'},
+  {id:'weekly_5w',cat:'weekly',icon:'🏋️',title:'Machine mode',desc:'Work out 5 times this week',xp:500,color:'green'},
+  {id:'weekly_protein5',cat:'weekly',icon:'🥗',title:'Macro master',desc:'Hit protein goal 5 days this week',xp:250,color:'amber'},
+  {id:'weekly_30sets',cat:'weekly',icon:'⚡',title:'Volume king',desc:'Log 30 sets this week',xp:350,color:'green'},
+  {id:'weekly_pr',cat:'weekly',icon:'🏆',title:'PR hunter',desc:'Set a personal record this week',xp:400,color:'amber'},
+  {id:'weekly_meals7',cat:'weekly',icon:'📓',title:'Full log',desc:'Log meals every day this week',xp:300,color:'blue'},
+  // milestone
+  {id:'m_first',cat:'milestone',icon:'🗡️',title:'First blood',desc:'Log your very first workout',xp:100,color:'green'},
+  {id:'m_10w',cat:'milestone',icon:'🔟',title:'Ten strong',desc:'Log 10 workouts total',xp:300,color:'green'},
+  {id:'m_25w',cat:'milestone',icon:'🥈',title:'Quarter century',desc:'Log 25 workouts total',xp:600,color:'blue'},
+  {id:'m_50w',cat:'milestone',icon:'🥇',title:'Half century',desc:'Log 50 workouts total',xp:1000,color:'amber'},
+  {id:'m_100w',cat:'milestone',icon:'💯',title:'Centurion',desc:'Log 100 workouts total',xp:2000,color:'amber'},
+  {id:'m_s7',cat:'milestone',icon:'🔥',title:'On fire',desc:'Reach a 7-day streak',xp:350,color:'amber'},
+  {id:'m_s30',cat:'milestone',icon:'🌋',title:'Volcano',desc:'Reach a 30-day streak',xp:1500,color:'amber'},
+  {id:'m_s100',cat:'milestone',icon:'☄️',title:'Unstoppable',desc:'Reach a 100-day streak',xp:5000,color:'amber'},
+  {id:'m_100sets',cat:'milestone',icon:'🎯',title:'Hundred sets',desc:'Log 100 sets total',xp:500,color:'green'},
+  {id:'m_500sets',cat:'milestone',icon:'🏰',title:'Iron fortress',desc:'Log 500 sets total',xp:2000,color:'blue'},
+  {id:'m_5prs',cat:'milestone',icon:'⚡',title:'Record breaker',desc:'Set 5 personal records',xp:750,color:'blue'},
+  {id:'m_lv5',cat:'milestone',icon:'🌟',title:'Apprentice',desc:'Reach Level 5',xp:0,color:'blue'},
+  {id:'m_lv10',cat:'milestone',icon:'💎',title:'Expert',desc:'Reach Level 10',xp:0,color:'blue'},
+  {id:'m_lv20',cat:'milestone',icon:'👑',title:'Legend',desc:'Reach Level 20',xp:0,color:'amber'},
+  {id:'m_30macro',cat:'milestone',icon:'🥦',title:'Clean month',desc:'Log macros on 30 different days',xp:1000,color:'green'},
+  // challenge
+  {id:'c_squat100',cat:'challenge',icon:'🏋️',title:'Ton squat',desc:'Log a squat at 100kg+',xp:500,color:'green'},
+  {id:'c_bench100',cat:'challenge',icon:'💪',title:'Bench ton',desc:'Log a bench press at 100kg+',xp:500,color:'blue'},
+  {id:'c_dead140',cat:'challenge',icon:'⛓️',title:'Deadlift beast',desc:'Log a deadlift at 140kg+',xp:600,color:'amber'},
+  {id:'c_pull10',cat:'challenge',icon:'🧗',title:'Pull master',desc:'Log 10+ reps on pull-ups',xp:350,color:'green'},
+  {id:'c_pro200',cat:'challenge',icon:'🍗',title:'Protein god',desc:'Hit 200g protein in one day',xp:400,color:'amber'},
+  {id:'c_10sets',cat:'challenge',icon:'💥',title:'Volume bomb',desc:'Log 10 sets in one workout',xp:300,color:'green'},
+  {id:'c_early',cat:'challenge',icon:'🌅',title:'Early bird',desc:'Log a workout before 8am',xp:300,color:'blue'},
+  {id:'c_night',cat:'challenge',icon:'🌙',title:'Night owl',desc:'Log a workout after 9pm',xp:300,color:'blue'},
+  {id:'c_weekend',cat:'challenge',icon:'🗡️',title:'Weekend warrior',desc:'Work out on both Sat and Sun',xp:400,color:'amber'},
+  {id:'c_3muscle',cat:'challenge',icon:'🧬',title:'Full body',desc:'Log 3 different exercises in one session',xp:250,color:'blue'},
+]
+
+const BADGES = [
+  {id:'first_blood',icon:'🏆',name:'First blood',desc:'First workout',quest:'m_first'},
+  {id:'on_fire',icon:'🔥',name:'On fire',desc:'7-day streak',quest:'m_s7'},
+  {id:'centurion',icon:'💪',name:'Centurion',desc:'100 sets logged',quest:'m_100sets'},
+  {id:'speedrunner',icon:'⚡',name:'Speedrunner',desc:'5 PRs set',quest:'m_5prs'},
+  {id:'clean_eater',icon:'🥗',name:'Clean eater',desc:'30 macro days',quest:'m_30macro'},
+  {id:'summit',icon:'🗻',name:'Summit',desc:'Reach Level 10',quest:'m_lv10'},
+  {id:'iron',icon:'🏰',name:'Iron fortress',desc:'500 sets total',quest:'m_500sets'},
+  {id:'legend',icon:'👑',name:'Legend',desc:'Reach Level 20',quest:'m_lv20'},
+  {id:'volcano',icon:'🌋',name:'Volcano',desc:'30-day streak',quest:'m_s30'},
+  {id:'centurion2',icon:'💯',name:'100 workouts',desc:'100 sessions',quest:'m_100w'},
+  {id:'deadlift',icon:'⛓️',name:'Deadlift beast',desc:'140kg+ deadlift',quest:'c_dead140'},
+  {id:'protein_god',icon:'🍗',name:'Protein god',desc:'200g protein day',quest:'c_pro200'},
+]
+
+const EXERCISES = ['Bench press','Squat','Deadlift','Overhead press','Pull-up','Barbell row','Incline bench','Leg press','Romanian deadlift','Lat pulldown','Cable row','Dumbbell curl','Tricep pushdown','Lateral raise','Face pull','Hip thrust','Leg curl','Leg extension','Calf raise','Dips']
+const QUICK_FOODS = [
+  {name:'Chicken breast 150g',protein:45,carbs:0,fat:5},
+  {name:'White rice 200g',protein:5,carbs:52,fat:1},
+  {name:'Egg x2',protein:13,carbs:1,fat:10},
+  {name:'Protein shake',protein:25,carbs:5,fat:2},
+  {name:'Greek yoghurt 200g',protein:20,carbs:10,fat:4},
+  {name:'Oats 80g',protein:10,carbs:50,fat:6},
+  {name:'Salmon 150g',protein:35,carbs:0,fat:18},
+  {name:'Banana',protein:1,carbs:27,fat:0},
+  {name:'Tuna can',protein:30,carbs:0,fat:3},
+  {name:'Peanut butter 2tbsp',protein:8,carbs:6,fat:16},
+]
+const AVATARS = ['🦁','🐺','🦊','🐻','⚡','🔥','💎','🗡️','🌟','🏹','🐯','🦅']
+
+function getAvatar(username){ return AVATARS[(username||'').charCodeAt(0) % AVATARS.length] || '🦁' }
+
+// ── INIT ────────────────────────────────────────────────────
+async function init(){
+  const {data:{session:s}} = await sb.auth.getSession()
+  if(s){ session=s; await loadProfile(); showApp() }
+  else showAuth()
+  hideSplash()
+
+  sb.auth.onAuthStateChange(async(_,s2)=>{
+    session=s2
+    if(s2){ await loadProfile(); showApp() }
+    else { profile=null; showAuth() }
+  })
+}
+
+function hideSplash(){ document.getElementById('splash').classList.add('hide') }
+function showAuth(){
+  document.getElementById('auth-screen').classList.add('active')
+  document.getElementById('app').classList.remove('active')
+}
+function showApp(){
+  document.getElementById('auth-screen').classList.remove('active')
+  document.getElementById('app').classList.add('active')
+  renderDashboard()
+  renderWorkoutSets()
+  renderQuickChips()
+  renderQuestTab()
+  loadTodayMacros()
+  loadWorkoutHistory()
+  loadLeaderboard()
+}
+
+// ── AUTH ────────────────────────────────────────────────────
+function toggleAuthMode(){
+  authMode = authMode==='login'?'signup':'login'
+  const btn=document.getElementById('auth-btn')
+  const sw=document.getElementById('auth-switch')
+  const uInput=document.getElementById('auth-username')
+  if(authMode==='signup'){
+    btn.textContent='Create character'
+    sw.innerHTML='Already have one? <span>Sign in</span>'
+    uInput.style.display='block'
+  } else {
+    btn.textContent='Enter the arena'
+    sw.innerHTML='New here? <span>Create an account</span>'
+    uInput.style.display='none'
+  }
+  document.getElementById('auth-err').style.display='none'
+}
+
+async function handleAuth(){
+  const email=document.getElementById('auth-email').value.trim()
+  const pass=document.getElementById('auth-pass').value
+  const username=document.getElementById('auth-username').value.trim()
+  const err=document.getElementById('auth-err')
+  err.style.display='none'
+  const btn=document.getElementById('auth-btn')
+  btn.disabled=true; btn.textContent='...'
+
+  if(authMode==='signup'){
+    const {data,error}=await sb.auth.signUp({email,password:pass})
+    if(error){ showAuthErr(error.message); btn.disabled=false; btn.textContent='Create character'; return }
+    if(data.user){
+      await sb.from('profiles').insert({
+        id:data.user.id, username:username||email.split('@')[0],
+        xp:0,level:1,streak:0,total_workouts:0,total_sets:0,total_prs:0,macro_days:0
+      })
+    }
+  } else {
+    const {error}=await sb.auth.signInWithPassword({email,password:pass})
+    if(error){ showAuthErr(error.message); btn.disabled=false; btn.textContent='Enter the arena'; return }
+  }
+  btn.disabled=false
+}
+
+function showAuthErr(msg){
+  const e=document.getElementById('auth-err')
+  e.textContent=msg; e.style.display='block'
+}
+
+// ── LOAD PROFILE ────────────────────────────────────────────
+async function loadProfile(){
+  const {data}=await sb.from('profiles').select('*').eq('id',session.user.id).single()
+  profile=data
+  const {data:cq}=await sb.from('completed_quests').select('quest_id').eq('user_id',session.user.id)
+  completedQuests=new Set((cq||[]).map(q=>q.quest_id))
+  const {data:eb}=await sb.from('earned_badges').select('badge_id').eq('user_id',session.user.id)
+  earnedBadges=new Set((eb||[]).map(b=>b.badge_id))
+  const {data:sets}=await sb.from('sets').select('exercise,weight_kg').eq('user_id',session.user.id)
+  personalBests={}
+  ;(sets||[]).forEach(s=>{ if(!personalBests[s.exercise]||s.weight_kg>personalBests[s.exercise]) personalBests[s.exercise]=s.weight_kg })
+}
+
+// ── DASHBOARD ───────────────────────────────────────────────
+function renderDashboard(){
+  if(!profile) return
+  const {level,xpInLevel,xpNeeded}=levelFromXP(profile.xp||0)
+  const pct=Math.round((xpInLevel/xpNeeded)*100)
+  document.getElementById('top-lvl').textContent='Lvl '+level
+  document.getElementById('top-user').textContent=profile.username||''
+  document.getElementById('dash-avatar').textContent=getAvatar(profile.username)
+  document.getElementById('dash-name').textContent=profile.username||'Athlete'
+  document.getElementById('dash-lvl-pill').textContent='Level '+level
+  document.getElementById('dash-xp-info').textContent=xpInLevel.toLocaleString()+' / '+xpNeeded.toLocaleString()+' XP'
+  document.getElementById('dash-xp-fill').style.width=pct+'%'
+  document.getElementById('dash-xp-sub').textContent=(xpNeeded-xpInLevel).toLocaleString()+' XP to Level '+(level+1)
+  document.getElementById('ds-streak').textContent=(profile.streak||0)+'🔥'
+  document.getElementById('ds-workouts').textContent=profile.total_workouts||0
+  document.getElementById('ds-prs').textContent=profile.total_prs||0
+  document.getElementById('ds-macrodays').textContent=profile.macro_days||0
+
+  // daily quests
+  const dailyQ=QUESTS.filter(q=>q.cat==='daily')
+  document.getElementById('dash-daily-quests').innerHTML=dailyQ.map(q=>renderQuestItem(q)).join('')
+
+  // badges
+  document.getElementById('dash-badges').innerHTML=BADGES.map(b=>{
+    const earned=earnedBadges.has(b.id)
+    return `<div class="badge-cell ${earned?'unlocked':'locked'}"><div class="badge-em">${b.icon}</div><div class="badge-name">${b.name}</div><div class="badge-desc">${b.desc}</div></div>`
+  }).join('')
+}
+
+async function loadRecentActivity(){
+  if(!session) return
+  const {data}=await sb.from('workouts').select('*').eq('user_id',session.user.id).order('logged_at',{ascending:false}).limit(4)
+  const el=document.getElementById('dash-recent')
+  if(!data||!data.length){ el.innerHTML='<div class="empty-state">No activity yet</div>'; return }
+  el.innerHTML=data.map(w=>`
+    <div class="log-entry">
+      <div><div class="log-name">${w.name}</div><div class="log-meta">${new Date(w.logged_at).toLocaleDateString('en-AU',{weekday:'short',month:'short',day:'numeric'})}</div></div>
+      <div class="log-xp">+${w.xp_earned} XP</div>
+    </div>`).join('')
+}
+
+// ── WORKOUT ─────────────────────────────────────────────────
+function renderWorkoutSets(count=1){
+  const c=document.getElementById('sets-container')
+  if(!c.children.length){
+    for(let i=0;i<count;i++) addSet(false)
+  }
+}
+
+function addSet(render=true){
+  const c=document.getElementById('sets-container')
+  const row=document.createElement('div')
+  row.style.cssText='display:grid;grid-template-columns:2fr 1fr 1fr 22px;gap:5px;margin-bottom:5px;align-items:center'
+  row.innerHTML=`
+    <select class="field" style="font-size:12px;padding:8px 8px">${EXERCISES.map(e=>`<option>${e}</option>`).join('')}</select>
+    <input class="field" type="number" placeholder="80" min="0" step="2.5"/>
+    <input class="field" type="number" placeholder="8" min="1" max="100"/>
+    <button onclick="this.parentElement.remove()" style="border:none;background:none;cursor:pointer;color:var(--text3);font-size:16px;display:flex;align-items:center;justify-content:center" aria-label="Remove"><i class="ti ti-x"></i></button>`
+  c.appendChild(row)
+}
+
+async function logWorkout(){
+  const rows=[...document.getElementById('sets-container').children]
+  const validSets=rows.map(r=>({
+    exercise:r.querySelector('select').value,
+    weight:parseFloat(r.querySelectorAll('input')[0].value)||0,
+    reps:parseInt(r.querySelectorAll('input')[1].value)||0
+  })).filter(s=>s.reps>0)
+  if(!validSets.length) return
+
+  const btn=document.getElementById('log-workout-btn')
+  btn.disabled=true; btn.textContent='Logging...'
+
+  const uid=session.user.id
+  let prCount=0
+  const setsWithPR=validSets.map(s=>{
+    const isPR=s.weight>0&&(!personalBests[s.exercise]||s.weight>personalBests[s.exercise])
+    if(isPR){ prCount++; personalBests[s.exercise]=s.weight }
+    return {...s,isPR}
+  })
+
+  const xpEarned=(validSets.length*15)+50+(prCount*100)
+  const name=document.getElementById('workout-name').value||validSets.map(s=>s.exercise).slice(0,2).join(' + ')
+
+  const {data:w}=await sb.from('workouts').insert({user_id:uid,name,xp_earned:xpEarned}).select().single()
+  if(w){
+    await sb.from('sets').insert(setsWithPR.map(s=>({workout_id:w.id,user_id:uid,exercise:s.exercise,weight_kg:s.weight,reps:s.reps,is_pr:s.isPR})))
+  }
+
+  // streak calc
+  const today=new Date().toISOString().split('T')[0]
+  const last=profile.last_workout_date
+  const yesterday=new Date(Date.now()-86400000).toISOString().split('T')[0]
+  const newStreak=last===today?profile.streak:(last===yesterday?(profile.streak||0)+1:1)
+
+  const newXP=(profile.xp||0)+xpEarned
+  const {level:newLevel}=levelFromXP(newXP)
+  const oldLevel=profile.level||1
+  const newTotalW=(profile.total_workouts||0)+1
+  const newTotalS=(profile.total_sets||0)+validSets.length
+  const newTotalPR=(profile.total_prs||0)+prCount
+
+  await sb.from('profiles').update({xp:newXP,level:newLevel,streak:newStreak,last_workout_date:today,total_workouts:newTotalW,total_sets:newTotalS,total_prs:newTotalPR}).eq('id',uid)
+  profile={...profile,xp:newXP,level:newLevel,streak:newStreak,last_workout_date:today,total_workouts:newTotalW,total_sets:newTotalS,total_prs:newTotalPR}
+
+  // quest completions
+  const questsToAward=['daily_workout']
+  if(validSets.length>=5) questsToAward.push('daily_5sets')
+  if(newTotalW===1) questsToAward.push('m_first')
+  if(newTotalW>=10) questsToAward.push('m_10w')
+  if(newTotalW>=25) questsToAward.push('m_25w')
+  if(newTotalW>=50) questsToAward.push('m_50w')
+  if(newTotalW>=100) questsToAward.push('m_100w')
+  if(newStreak>=7) questsToAward.push('m_s7')
+  if(newStreak>=30) questsToAward.push('m_s30')
+  if(newStreak>=100) questsToAward.push('m_s100')
+  if(newTotalS>=100) questsToAward.push('m_100sets')
+  if(newTotalS>=500) questsToAward.push('m_500sets')
+  if(newTotalPR>=5) questsToAward.push('m_5prs')
+  if(newLevel>=5) questsToAward.push('m_lv5')
+  if(newLevel>=10) questsToAward.push('m_lv10')
+  if(newLevel>=20) questsToAward.push('m_lv20')
+  if(prCount>0) questsToAward.push('weekly_pr')
+  const hour=new Date().getHours()
+  if(hour<8) questsToAward.push('c_early')
+  if(hour>=21) questsToAward.push('c_night')
+  const dow=new Date().getDay()
+  if(dow===6||dow===0) questsToAward.push('c_weekend')
+  if(validSets.length>=10) questsToAward.push('c_10sets')
+  if(new Set(validSets.map(s=>s.exercise)).size>=3) questsToAward.push('c_3muscle')
+  setsWithPR.forEach(s=>{
+    if(s.exercise==='Squat'&&s.weight>=100) questsToAward.push('c_squat100')
+    if(s.exercise==='Bench press'&&s.weight>=100) questsToAward.push('c_bench100')
+    if(s.exercise==='Deadlift'&&s.weight>=140) questsToAward.push('c_dead140')
+    if(s.exercise==='Pull-up'&&s.reps>=10) questsToAward.push('c_pull10')
+  })
+
+  const newQ=questsToAward.filter(q=>!completedQuests.has(q))
+  if(newQ.length){
+    await sb.from('completed_quests').upsert(newQ.map(q=>({user_id:uid,quest_id:q})),{onConflict:'user_id,quest_id'})
+    newQ.forEach(q=>completedQuests.add(q))
+  }
+
+  showNotif(`+${xpEarned} XP${prCount?' 🏆 '+prCount+' PR'+(prCount>1?'s':''):''}!`,'xp')
+  if(newLevel>oldLevel) setTimeout(()=>showNotif('Level up! Now Level '+newLevel+' 🌟','level'),1500)
+
+  document.getElementById('workout-name').value=''
+  document.getElementById('sets-container').innerHTML=''
+  addSet()
+  renderDashboard()
+  loadWorkoutHistory()
+  loadLeaderboard()
+  btn.disabled=false; btn.textContent='⚡ Log workout'
+}
+
+async function loadWorkoutHistory(){
+  if(!session) return
+  const {data}=await sb.from('workouts').select('*,sets(*)').eq('user_id',session.user.id).order('logged_at',{ascending:false}).limit(10)
+  const el=document.getElementById('workout-history')
+  if(!data||!data.length){ el.innerHTML='<div class="empty-state">No workouts yet — log your first!</div>'; return }
+  el.innerHTML=data.map(w=>`
+    <div class="log-entry">
+      <div><div class="log-name">${w.name}</div><div class="log-meta">${w.sets?.length||0} sets · ${new Date(w.logged_at).toLocaleDateString('en-AU',{weekday:'short',month:'short',day:'numeric'})}</div></div>
+      <div class="log-xp">+${w.xp_earned} XP</div>
+    </div>`).join('')
+  loadRecentActivity()
+}
+
+// ── MACROS ──────────────────────────────────────────────────
+function renderQuickChips(){
+  document.getElementById('quick-chips').innerHTML=QUICK_FOODS.map(f=>
+    `<button class="chip" onclick='quickLogFood(${JSON.stringify(f)})'>${f.name}</button>`
+  ).join('')
+}
+
+async function loadTodayMacros(){
+  if(!session) return
+  const today=new Date().toISOString().split('T')[0]
+  const {data}=await sb.from('macro_logs').select('*').eq('user_id',session.user.id).gte('logged_at',today+'T00:00:00').order('logged_at',{ascending:false})
+  macroLog=data||[]
+  macroTotals={cal:0,pro:0,carb:0,fat:0}
+  macroLog.forEach(m=>{ macroTotals.cal+=m.calories||0; macroTotals.pro+=m.protein_g||0; macroTotals.carb+=m.carbs_g||0; macroTotals.fat+=m.fat_g||0 })
+  updateMacroUI()
+  renderMacroHistory()
+}
+
+function updateMacroUI(){
+  const goals={cal:2400,pro:180,carb:250,fat:80}
+  document.getElementById('m-cal').textContent=Math.round(macroTotals.cal)
+  document.getElementById('m-pro').textContent=Math.round(macroTotals.pro)
+  document.getElementById('m-carb').textContent=Math.round(macroTotals.carb)
+  document.getElementById('m-fat').textContent=Math.round(macroTotals.fat)
+  document.getElementById('mp-cal').style.width=Math.min(100,Math.round(macroTotals.cal/goals.cal*100))+'%'
+  document.getElementById('mp-pro').style.width=Math.min(100,Math.round(macroTotals.pro/goals.pro*100))+'%'
+  document.getElementById('mp-carb').style.width=Math.min(100,Math.round(macroTotals.carb/goals.carb*100))+'%'
+  document.getElementById('mp-fat').style.width=Math.min(100,Math.round(macroTotals.fat/goals.fat*100))+'%'
+}
+
+function renderMacroHistory(){
+  const el=document.getElementById('macro-history')
+  if(!macroLog.length){ el.innerHTML='<div class="empty-state">Nothing logged yet today</div>'; return }
+  el.innerHTML=macroLog.map(m=>`
+    <div class="log-entry">
+      <div><div class="log-name">${m.food_name}</div><div class="log-meta">P:${m.protein_g}g · C:${m.carbs_g}g · F:${m.fat_g}g · ${m.calories}kcal</div></div>
+      <div class="log-xp">+40 XP</div>
+    </div>`).join('')
+}
+
+async function quickLogFood(food){ await saveFood(food.name,food.protein,food.carbs,food.fat) }
+
+async function logMacro(){
+  const name=document.getElementById('f-name').value||'Food'
+  const pro=parseFloat(document.getElementById('f-pro').value)||0
+  const carb=parseFloat(document.getElementById('f-carb').value)||0
+  const fat=parseFloat(document.getElementById('f-fat').value)||0
+  await saveFood(name,pro,carb,fat)
+  document.getElementById('f-name').value=''
+  document.getElementById('f-pro').value=''
+  document.getElementById('f-carb').value=''
+  document.getElementById('f-fat').value=''
+}
+
+async function saveFood(name,pro,carb,fat){
+  const uid=session.user.id
+  const cal=Math.round(pro*4+carb*4+fat*9)
+  await sb.from('macro_logs').insert({user_id:uid,food_name:name,calories:cal,protein_g:pro,carbs_g:carb,fat_g:fat})
+  const newXP=(profile.xp||0)+40
+  const {level:newLevel}=levelFromXP(newXP)
+  const isFirstToday=macroLog.length===0
+  const newMacroDays=(profile.macro_days||0)+(isFirstToday?1:0)
+  await sb.from('profiles').update({xp:newXP,level:newLevel,macro_days:newMacroDays}).eq('id',uid)
+  profile={...profile,xp:newXP,level:newLevel,macro_days:newMacroDays}
+
+  macroTotals.cal+=cal; macroTotals.pro+=pro; macroTotals.carb+=carb; macroTotals.fat+=fat
+
+  const questsToAward=[]
+  if(macroTotals.pro>=150) questsToAward.push('daily_protein')
+  if(macroTotals.cal>=2000) questsToAward.push('daily_2000cal')
+  if(pro>=200) questsToAward.push('c_pro200')
+  if(newMacroDays>=30) questsToAward.push('m_30macro')
+
+  const newQ=questsToAward.filter(q=>!completedQuests.has(q))
+  if(newQ.length){
+    await sb.from('completed_quests').upsert(newQ.map(q=>({user_id:uid,quest_id:q})),{onConflict:'user_id,quest_id'})
+    newQ.forEach(q=>completedQuests.add(q))
+  }
+
+  updateMacroUI()
+  await loadTodayMacros()
+  renderDashboard()
+  showNotif('+40 XP · '+name+' logged!','xp')
+
+  // count meals today
+  if(macroLog.length>=3){
+    if(!completedQuests.has('daily_3meals')){
+      await sb.from('completed_quests').upsert([{user_id:uid,quest_id:'daily_3meals'}],{onConflict:'user_id,quest_id'})
+      completedQuests.add('daily_3meals')
+    }
+  }
+}
+
+// ── QUESTS ──────────────────────────────────────────────────
+function renderQuestItem(q){
+  const done=completedQuests.has(q.id)
+  return `<div class="quest-item ${done?'done':''}">
+    <div class="q-icon q-${q.color}">${q.icon}</div>
+    <div class="q-info">
+      <div class="q-name">${q.title}</div>
+      <div class="q-desc">${q.desc}</div>
+      <div class="q-prog-track"><div class="q-prog-fill qpf-${q.color}" style="width:${done?100:0}%"></div></div>
+    </div>
+    ${done?`<div class="q-done">✓ Done</div>`:`<div class="q-xp">+${q.xp} XP</div>`}
+  </div>`
+}
+
+function renderQuestTab(){
+  const quests=QUESTS.filter(q=>q.cat===currentQuestTab)
+  const done=quests.filter(q=>completedQuests.has(q.id)).length
+  document.getElementById('quest-prog-label').textContent=`${done} / ${quests.length} completed`
+  document.getElementById('quest-prog-fill').style.width=Math.round((done/quests.length)*100)+'%'
+  document.getElementById('quest-list').innerHTML=quests.map(q=>renderQuestItem(q)).join('')
+}
+
+function switchQuestTab(tab,btn){
+  currentQuestTab=tab
+  document.querySelectorAll('#screen-quests .tab-btn').forEach(b=>b.classList.remove('active'))
+  btn.classList.add('active')
+  renderQuestTab()
+}
+
+async function generateAIQuest(){
+  const btn=document.getElementById('ai-quest-btn')
+  const content=document.getElementById('ai-quest-content')
+  btn.disabled=true; btn.textContent='Generating...'
+  content.innerHTML='<div class="ai-dots"><div class="ai-dot"></div><div class="ai-dot"></div><div class="ai-dot"></div></div>'
+
+  try {
+    const resp=await fetch('https://api.anthropic.com/v1/messages',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+        model:'claude-sonnet-4-20250514',
+        max_tokens:1000,
+        system:`You are a gym RPG quest designer. Generate one personalised quest. Return ONLY valid JSON: {"title":"2-4 words","desc":"one sentence max 60 chars","xp":50-500,"icon":"one emoji","tip":"one actionable sentence"}. No markdown, no backticks, nothing else.`,
+        messages:[{role:'user',content:`Stats: Level ${profile.level}, ${profile.total_workouts} workouts, ${profile.streak} day streak, ${profile.total_prs} PRs. Generate a challenging but achievable quest tailored to these stats.`}]
+      })
+    })
+    const d=await resp.json()
+    const text=d.content?.[0]?.text||'{}'
+    const q=JSON.parse(text.replace(/```json|```/g,'').trim())
+    content.innerHTML=`
+      <div style="display:flex;align-items:baseline;gap:8px;margin-bottom:4px">
+        <span style="font-size:18px">${q.icon}</span>
+        <span style="font-size:14px;font-weight:700;color:var(--blue)">${q.title}</span>
+        <span style="font-size:11px;font-weight:600;color:var(--blue)">+${q.xp} XP</span>
+      </div>
+      <div style="font-size:12px;color:var(--blue)">${q.desc}</div>
+      ${q.tip?`<div style="font-size:11px;color:var(--blue);margin-top:5px;opacity:.7">💡 ${q.tip}</div>`:''}
+    `
+  } catch(e){
+    content.innerHTML='<span style="font-size:12px;color:var(--red)">Couldn\'t generate — check your Anthropic API key is set up.</span>'
+  }
+  btn.disabled=false; btn.textContent='🎲 Generate another'
+}
+
+// ── LEADERBOARD ─────────────────────────────────────────────
+async function loadLeaderboard(){
+  const {data}=await sb.from('profiles').select('id,username,xp,level,streak,total_workouts').order(currentLbTab,{ascending:false}).limit(25)
+  const rows=data||[]
+  const myIdx=rows.findIndex(r=>r.id===session?.user?.id)
+
+  const banner=document.getElementById('my-rank-banner')
+  if(myIdx>=0){
+    banner.style.display='flex'
+    document.getElementById('my-rank-num').textContent='#'+(myIdx+1)
+  } else banner.style.display='none'
+
+  const tiers=[{min:20,label:'Legend',color:'#f0c040'},{min:15,label:'Elite',color:'var(--green)'},{min:10,label:'Expert',color:'var(--blue)'},{min:5,label:'Veteran',color:'var(--text2)'},{min:1,label:'Recruit',color:'var(--text3)'}]
+  function getTier(lv){ return tiers.find(t=>lv>=t.min)||tiers[tiers.length-1] }
+
+  document.getElementById('lb-list').innerHTML=rows.length?rows.map((r,i)=>{
+    const rank=i+1
+    const isMe=r.id===session?.user?.id
+    const rankClass=rank===1?'r1':rank===2?'r2':rank===3?'r3':''
+    const medal=rank===1?'🥇':rank===2?'🥈':rank===3?'🥉':'#'+rank
+    const tier=getTier(r.level)
+    const valMap={xp:(r.xp||0).toLocaleString()+' XP',total_workouts:(r.total_workouts||0)+' sessions',streak:(r.streak||0)+' days'}
+    return `<div class="lb-row ${isMe?'me':''}">
+      <div class="lb-rank ${rankClass}">${rank<=3?medal:'#'+rank}</div>
+      <div class="lb-av">${getAvatar(r.username)}</div>
+      <div style="flex:1;min-width:0">
+        <div class="lb-name">${r.username||'—'}${isMe?'<span style="font-size:9px;color:var(--green);margin-left:5px;font-weight:700">YOU</span>':''}</div>
+        <div class="lb-lv"><span style="font-weight:700;color:${tier.color}">${tier.label}</span> · Lvl ${r.level}</div>
+      </div>
+      <div class="lb-xp">${valMap[currentLbTab]}</div>
+    </div>`
+  }).join(''):'<div class="empty-state">No one here yet — be first!</div>'
+}
+
+function switchLbTab(tab,btn){
+  currentLbTab=tab
+  document.querySelectorAll('#screen-leaderboard .tab-btn').forEach(b=>b.classList.remove('active'))
+  btn.classList.add('active')
+  loadLeaderboard()
+}
+
+// ── NAVIGATION ──────────────────────────────────────────────
+function switchScreen(id,btn){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'))
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'))
+  document.getElementById('screen-'+id).classList.add('active')
+  btn.classList.add('active')
+  if(id==='leaderboard') loadLeaderboard()
+  if(id==='quests') renderQuestTab()
+  if(id==='dashboard'){ renderDashboard(); loadRecentActivity() }
+}
+
+// ── NOTIFICATIONS ────────────────────────────────────────────
+function showNotif(msg,type='xp'){
+  const el=document.createElement('div')
+  el.className=`notif notif-${type}`
+  el.textContent=type==='xp'?'⚡ '+msg:type==='level'?'🌟 '+msg:'🏆 '+msg
+  document.body.appendChild(el)
+  setTimeout(()=>el.remove(),3200)
+}
+
+// ── START ────────────────────────────────────────────────────
+window.addEventListener('load',init)
+</script>
+</body>
+</html>
